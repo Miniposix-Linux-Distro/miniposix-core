@@ -1,0 +1,28 @@
+#!/bin/sh
+# gzip - static compressor; installs gunzip and zcat links as well
+set -eu
+
+cd gzip-1.15
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-nls \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+[ -x "${DESTDIR}/usr/bin/gzip" ] || {
+    echo "gzip: gzip was not installed" >&2
+    exit 1
+}
+
+# Some gzip releases do not create the compatibility links in install.
+for _l in gunzip zcat; do
+    if [ ! -e "${DESTDIR}/usr/bin/${_l}" ] && [ ! -L "${DESTDIR}/usr/bin/${_l}" ]; then
+        ln -sf gzip "${DESTDIR}/usr/bin/${_l}"
+    fi
+done

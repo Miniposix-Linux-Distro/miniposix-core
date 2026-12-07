@@ -1,0 +1,19 @@
+#!/bin/sh
+# terminfo - compile the small terminal database used by vis(1)
+set -eu
+
+_pkgdir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+TIC=${TIC:-tic}
+
+command -v "${TIC}" >/dev/null 2>&1 || {
+    echo "terminfo: tic not found (install ncurses-bin / ncurses)" >&2
+    exit 1
+}
+
+mkdir -p "${DESTDIR}/usr/share/terminfo"
+"${TIC}" -x -o "${DESTDIR}/usr/share/terminfo" "${_pkgdir}/terminfo.src"
+
+[ -f "${DESTDIR}/usr/share/terminfo/l/linux" ] || {
+    echo "terminfo: linux entry was not generated" >&2
+    exit 1
+}

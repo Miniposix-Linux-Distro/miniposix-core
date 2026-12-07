@@ -1,0 +1,29 @@
+#!/bin/sh
+# byacc - Berkeley Yacc, installed as /usr/bin/yacc with a byacc alias
+set -eu
+
+cd "byacc-snapshots-${BYACC_COMMIT:-t20260126}"
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+# Depending on the configure run the program is installed as yacc or byacc;
+# both names have to exist, and /usr/bin/yacc is the POSIX one.
+if [ ! -x "${DESTDIR}/usr/bin/yacc" ]; then
+    if [ -x "${DESTDIR}/usr/bin/byacc" ]; then
+        ln -sf byacc "${DESTDIR}/usr/bin/yacc"
+    else
+        echo "byacc: no yacc parser generator was installed" >&2
+        exit 1
+    fi
+fi
+if [ ! -e "${DESTDIR}/usr/bin/byacc" ]; then
+    ln -sf yacc "${DESTDIR}/usr/bin/byacc"
+fi

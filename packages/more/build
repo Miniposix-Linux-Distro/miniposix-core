@@ -1,0 +1,13 @@
+#!/bin/sh
+# more - minimal static pager
+set -eu
+
+_pkgdir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+CC=${CC:-cc}
+CFLAGS=${CFLAGS:--Os -pipe}
+
+mkdir -p "${DESTDIR}/usr/bin"
+# CFLAGS is intentionally word-split into separate compiler arguments.
+# shellcheck disable=SC2086
+"${CC}" -static ${CFLAGS} -o "${DESTDIR}/usr/bin/more" "${_pkgdir}/more.c"
+chmod 0755 "${DESTDIR}/usr/bin/more"

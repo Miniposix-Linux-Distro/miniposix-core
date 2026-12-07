@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+: "${CC:=cc}"
+: "${TARGET:=x86_64-linux-musl}"
+: "${JOBS:=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+SYSDEPS="${PWD}/.sysdeps"
+mkdir -p "${SYSDEPS}"
+# assumes skalibs installed in DESTDIR or system; simple recipe
+(
+  cd skalibs-2.16.0.0
+  ./configure --host="${TARGET}" --prefix=/usr --libdir=/usr/lib/skalibs --sysdepdir=/usr/lib/skalibs/sysdeps     --enable-static-libc --disable-shared     --with-sysdep-devurandom=yes --with-sysdep-posixspawnearlyreturn=no --with-sysdep-procselfexe=/proc/self/exe CC="${CC}"
+  make -j"${JOBS}"
+  make DESTDIR="$DESTDIR" install
+)
+(
+  cd mdevd-0.1.8.2
+  ./configure --host="${TARGET}" --prefix=/usr     --with-sysdeps="${DESTDIR}/usr/lib/skalibs/sysdeps"     --with-include="${DESTDIR}/usr/include"     --with-lib="${DESTDIR}/usr/lib/skalibs" --with-lib="${DESTDIR}/usr/lib" --with-lib="${DESTDIR}/lib"     --with-dynlib="${DESTDIR}/usr/lib" --with-dynlib="${DESTDIR}/lib"     --enable-static --disable-shared --enable-allstatic --enable-static-libc CC="${CC}"
+  make -j"${JOBS}"
+  make DESTDIR="$DESTDIR" install
+)

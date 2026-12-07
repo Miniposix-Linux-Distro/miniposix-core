@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd sdhcp
+make CC="${CC:-cc}" CFLAGS="${CFLAGS:--Os -pipe -std=c99 -D_BSD_SOURCE -D_XOPEN_SOURCE=700}" LDFLAGS="${LDFLAGS:--static}"
+mkdir -p "$DESTDIR/usr/sbin"
+cp sdhcp "$DESTDIR/usr/sbin/sdhcp"
+chmod 755 "$DESTDIR/usr/sbin/sdhcp"

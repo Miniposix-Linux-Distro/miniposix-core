@@ -1,0 +1,63 @@
+#!/bin/sh
+# curl - static curl linked against LibreSSL and zlib
+set -eu
+
+_src=$(CDPATH='' cd -- curl-8.23.0 && pwd)
+_build="../work/curl-8.23.0"
+
+# LibreSSL installs libtool .la files with build-time absolute paths. They
+# confuse libtool when cross-linking curl against the staged rootfs, so link
+# against the real static archives instead.
+rm -f "${DESTDIR}/usr/lib/libssl.la" "${DESTDIR}/usr/lib/libcrypto.la" \
+    "${DESTDIR}/usr/lib/libtls.la"
+
+# The source tree may have an older in-tree configure result from a failed
+# attempt. Out-of-tree builds refuse to start in that state.
+if [ -f "${_src}/config.status" ]; then
+    (cd "${_src}" && make distclean) >/dev/null 2>&1 || true
+    rm -f "${_src}/config.status" "${_src}/config.cache" "${_src}/Makefile"
+fi
+
+rm -rf "${_build}"
+mkdir -p "${_build}"
+cd "${_build}"
+
+CFLAGS=${CFLAGS:--Os -pipe}
+LDFLAGS=${LDFLAGS:--static}
+export CFLAGS LDFLAGS
+export PKG_CONFIG_PATH="${DESTDIR}/usr/lib/pkgconfig"
+
+"${_src}/configure" \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-shared \
+    --enable-static \
+    --with-ssl="${DESTDIR}/usr" \
+    --with-zlib="${DESTDIR}/usr" \
+    --with-ca-bundle=/etc/ssl/cert.pem \
+    --without-libpsl \
+    --without-brotli \
+    --disable-ldap \
+    --disable-ldaps \
+    --disable-rtsp \
+    --disable-dict \
+    --disable-telnet \
+    --disable-tftp \
+    --disable-pop3 \
+    --disable-imap \
+    --disable-smb \
+    --disable-smtp \
+    --disable-gopher \
+    --disable-mqtt \
+    --disable-manual \
+    CC="${CC:-cc}" \
+    CPPFLAGS="${CPPFLAGS:--I${DESTDIR}/usr/include}" \
+    LDFLAGS="${LDFLAGS} -L${DESTDIR}/usr/lib"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+[ -x "${DESTDIR}/usr/bin/curl" ] || {
+    echo "curl: curl was not installed" >&2
+    exit 1
+}

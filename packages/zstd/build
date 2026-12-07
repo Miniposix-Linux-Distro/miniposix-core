@@ -1,0 +1,23 @@
+#!/bin/sh
+# zstd - static libzstd and the zstd command
+set -eu
+
+cd zstd-1.6.0
+
+CC=${CC:-cc}
+CFLAGS=${CFLAGS:--Os -pipe}
+LDFLAGS=${LDFLAGS:--static}
+JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+
+make -j"${JOBS}" -C lib libzstd.a CC="${CC}" CFLAGS="${CFLAGS}" AR="${AR:-ar}"
+make -j"${JOBS}" -C programs zstd CC="${CC}" CFLAGS="${CFLAGS}" LDFLAGS="${LDFLAGS}"
+
+mkdir -p "${DESTDIR}/usr/bin" "${DESTDIR}/usr/lib" "${DESTDIR}/usr/include"
+cp programs/zstd "${DESTDIR}/usr/bin/zstd"
+cp lib/libzstd.a "${DESTDIR}/usr/lib/libzstd.a"
+# zstd.h includes zstd_errors.h, so both must be installed or every
+# #include <zstd.h> fails with a missing header.
+cp lib/zstd.h lib/zstd_errors.h "${DESTDIR}/usr/include/"
+chmod 755 "${DESTDIR}/usr/bin/zstd"
+chmod 644 "${DESTDIR}/usr/lib/libzstd.a" \
+    "${DESTDIR}/usr/include/zstd.h" "${DESTDIR}/usr/include/zstd_errors.h"

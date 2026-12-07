@@ -1,0 +1,13 @@
+#!/bin/sh
+# chpasswd - static password setter used by miniposix-install
+set -eu
+
+_pkgdir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+CC=${CC:-cc}
+CFLAGS=${CFLAGS:--Os -pipe}
+
+mkdir -p "${DESTDIR}/usr/sbin"
+# CFLAGS is intentionally word-split into separate compiler arguments.
+# shellcheck disable=SC2086
+"${CC}" -static ${CFLAGS} -o "${DESTDIR}/usr/sbin/chpasswd" "${_pkgdir}/chpasswd.c"
+chmod 0755 "${DESTDIR}/usr/sbin/chpasswd"

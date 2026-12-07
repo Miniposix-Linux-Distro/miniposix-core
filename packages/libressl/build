@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd libressl-4.4.1
+./configure --prefix=/usr --disable-shared --enable-static --disable-tests \
+    CC="${CC:-cc}" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="$DESTDIR" install

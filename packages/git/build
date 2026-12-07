@@ -1,0 +1,61 @@
+#!/bin/sh
+# git - static build without Perl, Python or Tcl, but with libcurl so that
+# https:// remotes work (git-remote-https).
+set -eu
+
+cd git-2.56.1
+
+# libcurl and LibreSSL were installed statically into DESTDIR by 07 and 10.
+# git's Makefile links its http helpers itself, so it needs both the header
+# path (CURLDIR) and the complete link line (CURL_LDFLAGS).
+CURLDIR="${DESTDIR}/usr"
+# curl is built with LibreSSL, zlib and zstd; a static libcurl archive
+# references all three, so the helper link line must list them in that order.
+CURL_LDFLAGS="-L${DESTDIR}/usr/lib -lcurl -lssl -lcrypto -lz -lzstd"
+export CURLDIR CURL_LDFLAGS
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --with-zlib="${DESTDIR}/usr" \
+    --with-curl="${CURLDIR}" \
+    --without-iconv \
+    --without-expat \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    CPPFLAGS="-I${DESTDIR}/usr/include" \
+    LDFLAGS="-static -L${DESTDIR}/usr/lib" \
+    LIBS="${CURL_LDFLAGS}"
+
+make clean >/dev/null 2>&1 || true
+
+# The unit-test programs include clar.suite from clar.o while the Makefile only
+# records a dependency on clar-decls.h, so a parallel build can race and fail
+# with "clar.suite: No such file". The installed system never needs them.
+_make_args="NO_GETTEXT=YesPlease NO_TCLTK=YesPlease NO_PERL=YesPlease"
+_make_args="${_make_args} UNIT_TEST_PROGRAMS= CLAR_TEST_PROG="
+_make_args="${_make_args} NO_PYTHON=YesPlease NO_OPENSSL=YesPlease"
+_make_args="${_make_args} NO_CURL="
+_make_args="${_make_args} NO_EXPAT=YesPlease NO_ICONV=YesPlease NO_REGEX=NeedsStartEnd"
+_make_args="${_make_args} prefix=/usr"
+
+# CURLDIR and CURL_LDFLAGS contain spaces, so they are passed as quoted make
+# arguments instead of being word-split through ${_make_args}.
+# shellcheck disable=SC2086
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" \
+    ${_make_args} \
+    "CURLDIR=${CURLDIR}" "CURL_LDFLAGS=${CURL_LDFLAGS}" \
+    CPPFLAGS="-I. -Icompat/regex -I${DESTDIR}/usr/include" all
+# shellcheck disable=SC2086
+make DESTDIR="${DESTDIR}" ${_make_args} \
+    "CURLDIR=${CURLDIR}" "CURL_LDFLAGS=${CURL_LDFLAGS}" \
+    CPPFLAGS="-I. -Icompat/regex -I${DESTDIR}/usr/include" install
+
+[ -x "${DESTDIR}/usr/bin/git" ] || {
+    echo "git: git was not installed" >&2
+    exit 1
+}
+[ -x "${DESTDIR}/usr/libexec/git-core/git-remote-https" ] || {
+    echo "git: git-remote-https was not built (libcurl support missing)" >&2
+    exit 1
+}

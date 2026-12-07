@@ -1,0 +1,23 @@
+#!/bin/sh
+# diffutils - POSIX diff, cmp, diff3 and sdiff; static, no NLS
+set -eu
+
+cd diffutils-3.12
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-nls \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+for _b in diff cmp diff3 sdiff; do
+    if [ ! -x "${DESTDIR}/usr/bin/${_b}" ]; then
+        echo "diffutils: ${_b} was not installed" >&2
+        exit 1
+    fi
+done

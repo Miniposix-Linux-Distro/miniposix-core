@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd libarchive-3.8.11
+./configure \
+    --prefix=/usr \
+    --disable-shared \
+    --enable-static \
+    --without-xml2 \
+    --without-nettle \
+    --without-openssl \
+    --without-expat \
+    CC="${CC:-cc} -static" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" LDFLAGS="-all-static"
+make DESTDIR="$DESTDIR" install

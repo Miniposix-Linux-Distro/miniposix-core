@@ -1,0 +1,34 @@
+#!/bin/sh
+# xz-utils - static liblzma and the xz command
+set -eu
+
+cd xz-5.8.5
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-shared \
+    --enable-static \
+    --disable-nls \
+    --disable-doc \
+    --disable-xzdec \
+    --disable-lzmadec \
+    --disable-lzmainfo \
+    --disable-scripts \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+_make_ldflags="${LDFLAGS:--static} -all-static"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" LDFLAGS="${_make_ldflags}"
+make DESTDIR="${DESTDIR}" LDFLAGS="${_make_ldflags}" install
+
+[ -f "${DESTDIR}/usr/lib/liblzma.a" ] || {
+    echo "xz: liblzma.a was not installed" >&2
+    exit 1
+}
+[ -x "${DESTDIR}/usr/bin/xz" ] || {
+    echo "xz: xz was not installed" >&2
+    exit 1
+}

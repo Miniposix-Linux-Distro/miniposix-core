@@ -1,0 +1,69 @@
+#!/bin/sh
+# util-linux - static sfdisk, fdisk and blkid only
+set -eu
+
+cd util-linux-2.42.4
+
+# --enable-fdisks enables cfdisk as well, and cfdisk hard-requires ncurses or
+# slang. We only need the plain sfdisk/fdisk tools, so disable cfdisk in the
+# shipped configure script instead of pulling in a static ncurses.
+if grep -q '^enable_cfdisk=[$]enable_fdisks$' configure; then
+    sed 's/^enable_cfdisk=[$]enable_fdisks$/enable_cfdisk=no/' configure > configure.tmp
+    mv configure.tmp configure
+    chmod 755 configure
+fi
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --sbindir=/usr/sbin \
+    --disable-all-programs \
+    --enable-libuuid \
+    --enable-libblkid \
+    --enable-libsmartcols \
+    --enable-libfdisk \
+    --enable-fdisks \
+    --enable-blkid \
+    --enable-losetup \
+    --enable-static-programs=sfdisk,fdisk,blkid,losetup \
+    --enable-static \
+    --disable-shared \
+    --disable-nls \
+    --disable-bash-completion \
+    --disable-pylibmount \
+    --disable-liblastlog2 \
+    --without-python \
+    --without-systemd \
+    --without-udev \
+    --without-ncursesw \
+    --without-tinfo \
+    --without-readline \
+    --without-slang \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    CPPFLAGS="${CPPFLAGS:--I${DESTDIR}/usr/include}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+# --enable-static-programs installs sfdisk.static/fdisk.static next to the
+# normal (libtool-linked) executables. Libtool drops plain -static, so promote
+# the genuinely static builds to the normal command names.
+for _p in sfdisk fdisk blkid losetup; do
+    if [ -x "${DESTDIR}/usr/sbin/${_p}.static" ]; then
+        mv -f "${DESTDIR}/usr/sbin/${_p}.static" "${DESTDIR}/usr/sbin/${_p}"
+    elif [ -x "${DESTDIR}/bin/${_p}.static" ]; then
+        # losetup lands in bindir because the source has no /usr/sbin install
+        # rule; the runtime live initramfs looks for a static binary at
+        # /usr/sbin/losetup.
+        mv -f "${DESTDIR}/bin/${_p}.static" "${DESTDIR}/usr/sbin/${_p}"
+    fi
+done
+
+for _p in /usr/sbin/sfdisk /usr/sbin/fdisk /usr/sbin/blkid /usr/sbin/losetup; do
+    [ -x "${DESTDIR}${_p}" ] || {
+        echo "util-linux: missing ${_p}" >&2
+        exit 1
+    }
+done

@@ -1,0 +1,72 @@
+#!/bin/sh
+# fuse3 - libfuse 3 (static library), fusermount3 and mount.fuse3
+#
+# libfuse is meson-only.  The build is configured through an explicit cross
+# file so the host compiler, host pkg-config and host libraries (udev,
+# liburing, libnuma) can never leak into the target build.
+set -eu
+
+cd fuse-3.18.3
+
+CC=${CC:-cc}
+AR=${AR:-ar}
+STRIP=${STRIP:-strip}
+LDFLAGS=${LDFLAGS:--static}
+
+if ! command -v meson >/dev/null 2>&1; then
+    echo "fuse3: meson is required" >&2
+    exit 1
+fi
+if ! command -v ninja >/dev/null 2>&1; then
+    echo "fuse3: ninja is required" >&2
+    exit 1
+fi
+
+_cross="${PWD}/miniposix-cross.ini"
+{
+    printf '[binaries]\n'
+    printf "c = '%s'\n" "${CC}"
+    printf "ar = '%s'\n" "${AR}"
+    printf "strip = '%s'\n" "${STRIP}"
+    printf '\n[host_machine]\n'
+    printf "system = 'linux'\ncpu_family = 'x86_64'\ncpu = 'x86_64'\nendian = 'little'\n"
+} >"${_cross}"
+
+# An empty pkg-config search path keeps dependency('udev'), dependency('numa')
+# and dependency('liburing') from resolving to host libraries.
+mkdir -p .pkgconfig-empty
+rm -rf build
+PKG_CONFIG_LIBDIR="${PWD}/.pkgconfig-empty" \
+    meson setup build \
+    --cross-file="${_cross}" \
+    --prefix=/usr \
+    --libdir=lib \
+    --buildtype=minsize \
+    -Ddefault_library=static \
+    -Dutils=true \
+    -Dexamples=false \
+    -Dtests=false \
+    -Duseroot=false \
+    -Dinitscriptdir= \
+    -Denable-io-uring=false \
+    -Dc_link_args="${LDFLAGS}"
+DESTDIR="${DESTDIR}" ninja -C build install
+
+# install_helper.sh runs with useroot=false, so the privileged helper has to
+# be marked here; 08-populate-rootfs.sh re-asserts the mode and the installer
+# re-applies it on the target disk.
+if [ -e "${DESTDIR}/usr/bin/fusermount3" ]; then
+    chmod 4755 "${DESTDIR}/usr/bin/fusermount3"
+fi
+
+[ -e "${DESTDIR}/usr/sbin/mount.fuse3" ] || \
+    ln -sf ../bin/fusermount3 "${DESTDIR}/usr/sbin/mount.fuse3"
+
+[ -f "${DESTDIR}/usr/lib/libfuse3.a" ] || {
+    echo "fuse3: libfuse3.a was not installed" >&2
+    exit 1
+}
+[ -f "${DESTDIR}/usr/include/fuse3/fuse.h" ] || {
+    echo "fuse3: headers were not installed" >&2
+    exit 1
+}

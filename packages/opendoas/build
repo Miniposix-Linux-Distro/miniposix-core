@@ -1,0 +1,49 @@
+#!/bin/sh
+# opendoas - minimal sudo replacement using shadow authentication (no PAM)
+set -eu
+
+cd opendoas-6.8.2
+
+# --without-pam selects the shadow backend (musl's crypt(3) + /etc/shadow).
+# --with-timestamp enables the "persist" keyword used by /etc/doas.conf.
+# The configure script accepts no VAR=value arguments; it reads CC, CFLAGS
+# and LDFLAGS from the environment for its feature tests.
+CC=${CC:-cc}
+CFLAGS=${CFLAGS:--Os -pipe}
+LDFLAGS=${LDFLAGS:--static}
+export CC CFLAGS LDFLAGS
+
+# configure derives OS_CFLAGS from $TARGET (falling back to --host) and
+# parses it as cpu-vendor-os. The musl triple would make it believe the OS is
+# "musl" and skip the Linux defines (UID_MAX, _GNU_SOURCE, ...), so give it a
+# plain Linux triple for the configure run only.
+OPENDOAS_HOST=${OPENDOAS_HOST:-x86_64-linux}
+TARGET=${OPENDOAS_HOST}
+export TARGET
+
+./configure \
+    --host="${OPENDOAS_HOST}" \
+    --prefix=/usr \
+    --bindir=/usr/bin \
+    --mandir=/usr/share/man \
+    --sysconfdir=/etc \
+    --without-pam \
+    --with-timestamp \
+    --enable-static
+
+# Parallel make is not used: parse.y is generated once and the tree is tiny.
+make CC="${CC:-cc}" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
+
+# GNUmakefile's install target chowns to root:root, which a non-root builder
+# cannot do. The archive stores owner 0:0 anyway, so build ownership is fine.
+make DESTDIR="${DESTDIR}" \
+    BINOWN="$(id -un)" BINGRP="$(id -gn)" \
+    install
+
+[ -x "${DESTDIR}/usr/bin/doas" ] || {
+    echo "opendoas: doas was not installed" >&2
+    exit 1
+}
+
+# doas must be setuid root to authenticate and then drop privileges.
+chmod 4755 "${DESTDIR}/usr/bin/doas"

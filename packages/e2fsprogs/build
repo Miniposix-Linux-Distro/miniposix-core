@@ -1,0 +1,37 @@
+#!/bin/sh
+# e2fsprogs - static mke2fs, e2fsck, tune2fs and dumpe2fs
+set -eu
+
+cd e2fsprogs-1.47.4
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --sbindir=/usr/sbin \
+    --enable-symlink-install \
+    --disable-elf-shlibs \
+    --disable-bsd-shlibs \
+    --disable-nls \
+    --disable-uuidd \
+    --disable-fuse2fs \
+    --disable-e2initrd-helper \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+# mkfs.ext4 is normally a hardlink/symlink created by the e2fsprogs install
+# rules. Make sure it exists even with --disable-symlink-install defaults.
+if [ -x "${DESTDIR}/usr/sbin/mke2fs" ] && [ ! -e "${DESTDIR}/usr/sbin/mkfs.ext4" ]; then
+    ln -s mke2fs "${DESTDIR}/usr/sbin/mkfs.ext4"
+fi
+
+for _p in /usr/sbin/mke2fs /usr/sbin/mkfs.ext4 /usr/sbin/e2fsck \
+    /usr/sbin/tune2fs /usr/sbin/dumpe2fs; do
+    [ -e "${DESTDIR}${_p}" ] || {
+        echo "e2fsprogs: missing ${_p}" >&2
+        exit 1
+    }
+done

@@ -1,0 +1,33 @@
+#!/bin/sh
+# vis - static modal editor (vi-compatible), with /usr/bin/vi symlink
+set -eu
+
+cd "vis-${VIS_COMMIT}"
+
+# Use the bundled terminal key parser (termkey/unibilium) instead of ncurses.
+# Lua, LPeg, TRE, ACL and SELinux are optional and would only drag in extra
+# libraries; the core editor is fully functional without them.
+./configure \
+    --prefix=/usr \
+    --disable-curses \
+    --disable-lua \
+    --disable-lpeg-static \
+    --disable-tre \
+    --disable-acl \
+    --disable-selinux \
+    --enable-static \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+# vis adds -pie to LDFLAGS_AUTO, which is incompatible with the static musl
+# libc. LDFLAGS_EXTRA is appended last, so it can override that default.
+# Linking is serial: parallel gcc invocations race on the static libc link.
+make LDFLAGS_EXTRA="-no-pie"
+make DESTDIR="${DESTDIR}" LDFLAGS_EXTRA="-no-pie" install
+
+[ -x "${DESTDIR}/usr/bin/vis" ] || {
+    echo "vis: vis was not installed" >&2
+    exit 1
+}
+ln -sf vis "${DESTDIR}/usr/bin/vi"

@@ -1,0 +1,48 @@
+#!/bin/sh
+# limine - bootloader binary and UEFI/BIOS support files for in-system install
+set -eu
+
+_src="${LIMINE_SRC:-limine-8.7.0}"
+_bin="${LIMINE_BIN:-${_src}/bin}"
+
+# The stage binaries and support files are freestanding products built with the
+# host toolchain. Build them first if they are not already present.
+if [ ! -f "${_bin}/limine" ] || [ ! -f "${_bin}/BOOTX64.EFI" ] || \
+   [ ! -f "${_bin}/limine-bios-hdd.h" ]; then
+    cd "${_src}"
+    if [ ! -f GNUmakefile ]; then
+        ./configure \
+            --enable-bios --enable-bios-cd \
+            --enable-uefi-x86-64 --enable-uefi-cd \
+            CC="${HOSTCC:-cc}"
+    fi
+    make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+    cd ..
+fi
+
+# The host tool shipped by Limine is dynamically linked against the build
+# host's libc. Rebuild just that tool with the target musl toolchain so it can
+# run inside the Live system and install the bootloader to a disk.
+if [ ! -f "${_bin}/Makefile" ] || [ ! -f "${_bin}/limine.c" ]; then
+    echo "limine: cannot rebuild ${_bin}/limine as a static target binary" >&2
+    exit 1
+fi
+rm -f "${_bin}/limine"
+make -C "${_bin}" limine \
+    CC="${CC:-${TARGET:-x86_64-linux-musl}-gcc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}" \
+    LIBS="${LIBS:-}"
+
+mkdir -p "${DESTDIR}/usr/bin" "${DESTDIR}/usr/share/limine"
+cp "${_bin}/limine" "${DESTDIR}/usr/bin/limine"
+chmod 755 "${DESTDIR}/usr/bin/limine"
+
+for _f in BOOTX64.EFI limine-bios.sys limine-bios-cd.bin limine-uefi-cd.bin; do
+    [ -f "${_bin}/${_f}" ] || {
+        echo "limine: missing ${_bin}/${_f}" >&2
+        exit 1
+    }
+    cp "${_bin}/${_f}" "${DESTDIR}/usr/share/limine/${_f}"
+    chmod 644 "${DESTDIR}/usr/share/limine/${_f}"
+done

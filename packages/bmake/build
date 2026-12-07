@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd bmake || cd .
+sh ./boot-strap --prefix=/usr CC="${CC:-cc} -static" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}" op=build
+mkdir -p "$DESTDIR/usr/bin"
+cp bmake "$DESTDIR/usr/bin/bmake"
+chmod 755 "$DESTDIR/usr/bin/bmake"

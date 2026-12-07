@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd dash-0.5.13.6
+./configure --prefix=/usr --enable-static CC="${CC:-cc}" CC_FOR_BUILD="${CC_FOR_BUILD:-gcc}" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" CC_FOR_BUILD="${CC_FOR_BUILD:-gcc}"
+make DESTDIR="$DESTDIR" install CC_FOR_BUILD="${CC_FOR_BUILD:-gcc}"
+mkdir -p "$DESTDIR/bin"
+ln -sf ../usr/bin/dash "$DESTDIR/bin/sh"

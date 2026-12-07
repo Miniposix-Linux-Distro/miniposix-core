@@ -1,0 +1,24 @@
+#!/bin/sh
+# eiwd - optional Wi-Fi stack without systemd/D-Bus.
+# Disabled by default; enable with BUILD_EIWD=1 and provide EIWD_SRC.
+set -eu
+
+if [ "${BUILD_EIWD:-0}" != "1" ]; then
+    echo "eiwd: skipped (set BUILD_EIWD=1 to build)"
+    exit 0
+fi
+
+: "${EIWD_SRC:?set EIWD_SRC to the unpacked eiwd source directory}"
+cd "${EIWD_SRC}"
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-systemd \
+    --disable-dbus \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install

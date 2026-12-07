@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd nawk
+make clean >/dev/null 2>&1 || true
+make CC="${CC:-cc} -static" HOSTCC="${HOSTCC:-gcc}" CFLAGS="${CFLAGS:--Os -pipe -D_ISOC99_SOURCE}" LDFLAGS="${LDFLAGS:--static}"
+mkdir -p "$DESTDIR/usr/bin"
+cp a.out "$DESTDIR/usr/bin/nawk"
+chmod 755 "$DESTDIR/usr/bin/nawk"
+ln -sf nawk "$DESTDIR/usr/bin/awk"

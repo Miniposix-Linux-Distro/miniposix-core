@@ -1,0 +1,21 @@
+#!/bin/sh
+# patch - applies unified and context diffs; static, no NLS
+set -eu
+
+cd patch-2.8.1
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-nls \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+[ -x "${DESTDIR}/usr/bin/patch" ] || {
+    echo "patch: patch was not installed" >&2
+    exit 1
+}

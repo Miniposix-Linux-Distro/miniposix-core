@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd sbase
+make clean >/dev/null 2>&1 || true
+make CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" \
+    CFLAGS="${CFLAGS:--Os -pipe -std=c99 -D_XOPEN_SOURCE=700}" \
+    LDFLAGS="${LDFLAGS:--static}" PREFIX=/usr
+make PREFIX=/usr DESTDIR="$DESTDIR" install

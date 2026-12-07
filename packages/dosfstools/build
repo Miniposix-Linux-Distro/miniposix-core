@@ -1,0 +1,33 @@
+#!/bin/sh
+# dosfstools - static mkfs.fat and fsck.fat
+set -eu
+
+cd dosfstools-4.2
+
+# dosfstools 4.2 uses u_int32_t in a few places. musl exposes the standard
+# uint32_t spelling; rewrite in place with a temporary file (no sed -i).
+for _f in src/*.c src/*.h; do
+    [ -f "${_f}" ] || continue
+    sed 's/u_int32_t/uint32_t/g; s/u_int16_t/uint16_t/g; s/u_int8_t/uint8_t/g' \
+        "${_f}" > "${_f}.tmp"
+    mv "${_f}.tmp" "${_f}"
+done
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --sbindir=/usr/sbin \
+    --enable-compat-symlinks \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+make DESTDIR="${DESTDIR}" install
+
+for _p in /usr/sbin/mkfs.fat /usr/sbin/fsck.fat; do
+    [ -x "${DESTDIR}${_p}" ] || {
+        echo "dosfstools: missing ${_p}" >&2
+        exit 1
+    }
+done
