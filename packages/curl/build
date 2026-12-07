@@ -54,8 +54,12 @@ export PKG_CONFIG_PATH="${DESTDIR}/usr/lib/pkgconfig"
     CPPFLAGS="${CPPFLAGS:--I${DESTDIR}/usr/include}" \
     LDFLAGS="${LDFLAGS} -L${DESTDIR}/usr/lib"
 
-make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
-make DESTDIR="${DESTDIR}" install
+# libtool reads a bare -static as "use the static libraries" and still links
+# libc dynamically, so ask for a fully static program link explicitly. The
+# produced curl must not depend on /lib/ld-musl at runtime.
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" \
+    LDFLAGS="${LDFLAGS} -all-static -L${DESTDIR}/usr/lib"
+make DESTDIR="${DESTDIR}" LDFLAGS="${LDFLAGS} -all-static -L${DESTDIR}/usr/lib" install
 
 [ -x "${DESTDIR}/usr/bin/curl" ] || {
     echo "curl: curl was not installed" >&2

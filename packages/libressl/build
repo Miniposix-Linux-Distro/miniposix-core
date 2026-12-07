@@ -1,7 +1,31 @@
 #!/bin/sh
+# libressl - static libssl/libcrypto and the openssl tool
 set -eu
+
 cd libressl-4.4.1
-./configure --prefix=/usr --disable-shared --enable-static --disable-tests \
-    CC="${CC:-cc}" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
-make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
-make DESTDIR="$DESTDIR" install
+
+# Objects and Makefile from an earlier build would be reused and could keep a
+# dynamic link, so start from a clean tree.
+make distclean >/dev/null 2>&1 || true
+rm -f config.status config.cache
+
+./configure \
+    --host="${TARGET:-x86_64-linux-musl}" \
+    --prefix=/usr \
+    --disable-shared \
+    --enable-static \
+    --disable-tests \
+    CC="${CC:-cc}" \
+    CFLAGS="${CFLAGS:--Os -pipe}" \
+    LDFLAGS="${LDFLAGS:--static}"
+
+# LibreSSL links its programs through libtool, which reads a plain -static as
+# "use the static archives" and still links libc dynamically. -all-static is
+# what turns the final link into a real static one.
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" LDFLAGS="-all-static"
+make DESTDIR="${DESTDIR}" LDFLAGS="-all-static" install
+
+[ -x "${DESTDIR}/usr/bin/openssl" ] || {
+    echo "libressl: openssl was not installed" >&2
+    exit 1
+}

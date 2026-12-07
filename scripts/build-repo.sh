@@ -131,6 +131,16 @@ build_one() {
     staged_files >"${WORK}/after"
     LC_ALL=C comm -13 "${WORK}/before" "${WORK}/after" >"${_list}"
     [ -s "${_list}" ] || die "${_n} installed no files into the staging tree"
+    # The OS ships no dynamic loader, so every ELF in the repository has to be
+    # statically linked; a libtool build silently produces a dynamic binary
+    # when it is only told "-static".
+    _dyn=$(while IFS= read -r _f; do
+        [ -f "${STAGING}/${_f}" ] || continue
+        case "$(head -c 4 "${STAGING}/${_f}" 2>/dev/null | od -An -c | tr -d ' \n')" in
+            *ELF*) file -L "${STAGING}/${_f}" | grep -q 'dynamically linked' && printf '%s\n' "${_f}" ;;
+        esac
+    done <"${_list}")
+    [ -z "${_dyn}" ] || die "${_n} installed dynamically linked binaries: ${_dyn}"
     tar -czf "${DIST}/${_n}@${_v}.tar.gz" -C "${STAGING}" --files-from "${_list}"
     printf '%s\t%s\n' "${_n}" "${_v}" >>"${WORK}/built.tsv"
     log "Packaged ${_n}@${_v} ($(wc -l <"${_list}") files)"
