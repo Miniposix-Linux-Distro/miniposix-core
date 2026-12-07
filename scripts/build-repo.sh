@@ -50,7 +50,10 @@ if [ -z "${KERNEL_VERSION}" ] || [ -z "${KERNEL_SHA256}" ]; then
         "${MINIPOSIX}/scripts/02-build-kernel.sh" | head -n 1)
     KERNEL_SHA256=$(sed -n 's/.*KERNEL_SHA256:=\([0-9a-f]*\).*/\1/p' \
         "${MINIPOSIX}/scripts/02-build-kernel.sh" | head -n 1)
+    KERNEL_MAJOR=$(sed -n 's/.*KERNEL_MAJOR:=\([0-9.]*x\).*/\1/p' \
+        "${MINIPOSIX}/scripts/02-build-kernel.sh" | head -n 1)
 fi
+: "${KERNEL_MAJOR:=6.x}"
 [ -n "${KERNEL_VERSION}" ] && [ -n "${KERNEL_SHA256}" ] || \
     die "cannot resolve the kernel pin for the header install"
 
@@ -104,7 +107,7 @@ prepare_sources() {
 # staging prefix carries the kernel UAPI headers exactly like the OS rootfs.
 install_kernel_headers() {
     _ktar="${SRC_DIR}/linux-${KERNEL_VERSION}.tar.xz"
-    _kurl="https://cdn.kernel.org/pub/linux/kernel/v${KERNEL_VERSION%%.*}/linux-${KERNEL_VERSION}.tar.xz"
+    _kurl="https://cdn.kernel.org/pub/linux/kernel/v${KERNEL_MAJOR}/linux-${KERNEL_VERSION}.tar.xz"
     fetch_verify "${_kurl}" "${_ktar}" "${KERNEL_SHA256}"
     [ -d "${SRC_DIR}/linux-${KERNEL_VERSION}" ] || extract_tar "${_ktar}" "${SRC_DIR}"
     log "Installing kernel headers into the staging prefix"
