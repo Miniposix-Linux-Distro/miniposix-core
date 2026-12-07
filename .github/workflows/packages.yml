@@ -31,24 +31,19 @@ jobs:
       - name: Checkout miniposix-core
         uses: actions/checkout@v4
 
-      - name: Checkout the Miniposix build tree
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository_owner }}/${{ env.UPSTREAM_REPO }}
-          path: miniposix
-
-      # The build tree is either the repository root or a subdirectory of it.
-      - name: Locate the build tree
+      - name: Fetch the Miniposix build tree
         run: |
-          if [ -f miniposix/scripts/lib.sh ]; then
-            echo "MINIPOSIX_DIR=$PWD/miniposix" >>"$GITHUB_ENV"
-          elif [ -f miniposix/miniposix/scripts/lib.sh ]; then
-            echo "MINIPOSIX_DIR=$PWD/miniposix/miniposix" >>"$GITHUB_ENV"
+          git clone --depth 1 \
+            "https://github.com/${GITHUB_REPOSITORY_OWNER}/${UPSTREAM_REPO}.git" build-tree
+          # The build tree is either the repository root or a subdirectory of it.
+          if [ -f build-tree/scripts/lib.sh ]; then
+            echo "MINIPOSIX_DIR=$PWD/build-tree" >>"$GITHUB_ENV"
+          elif [ -f build-tree/miniposix/scripts/lib.sh ]; then
+            echo "MINIPOSIX_DIR=$PWD/build-tree/miniposix" >>"$GITHUB_ENV"
           else
-            echo "no miniposix build tree in the checkout" >&2
+            echo "no Miniposix build tree in ${UPSTREAM_REPO}" >&2
             exit 1
           fi
-          echo "build tree: $(cat "$GITHUB_ENV" | tail -n 1)"
 
       - name: Install build dependencies
         run: |
@@ -60,8 +55,10 @@ jobs:
       - name: Cache the musl cross toolchain
         uses: actions/cache@v4
         with:
-          path: miniposix/build/toolchain
-          key: musl-toolchain-${{ runner.os }}-${{ hashFiles('miniposix/**/config/musl/config.mak') }}
+          path: |
+            build-tree/build/toolchain
+            build-tree/miniposix/build/toolchain
+          key: musl-toolchain-${{ runner.os }}-${{ hashFiles('build-tree/**/config/musl/config.mak') }}
 
       - name: Build the musl cross toolchain
         run: sh "$MINIPOSIX_DIR/scripts/01-build-cross-toolchain.sh"

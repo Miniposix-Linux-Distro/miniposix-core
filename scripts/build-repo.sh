@@ -46,9 +46,9 @@ export CFLAGS="${CFLAGS:--Os -pipe}"
 export LDFLAGS="${LDFLAGS:--static}"
 
 package_version() {
-    _d="${ROOT}/packages/$1"
-    [ -f "${_d}/version" ] || return 1
-    _v=$(head -n 1 "${_d}/version" | awk '{print $1}')
+    _pv="${ROOT}/packages/$1"
+    [ -f "${_pv}/version" ] || return 1
+    _v=$(head -n 1 "${_pv}/version" | awk '{print $1}')
     case "${_v}" in
         ''|git|optional) return 1 ;;
     esac
@@ -57,8 +57,8 @@ package_version() {
 
 prepare_sources() {
     for _pkg in ${PACKAGES}; do
-        _d="${ROOT}/packages/${_pkg}"
-        [ -f "${_d}/sources" ] || die "${_pkg}: missing sources file"
+        _pdir="${ROOT}/packages/${_pkg}"
+        [ -f "${_pdir}/sources" ] || die "${_pkg}: missing sources file"
         while IFS= read -r _line || [ -n "${_line}" ]; do
             case "${_line}" in ''|\#*) continue ;; esac
             _url=$(printf '%s\n' "${_line}" | awk '{print $1}')
@@ -67,7 +67,7 @@ prepare_sources() {
                 git+*) die "${_pkg}: git sources cannot be published: ${_url}" ;;
             esac
             [ -n "${_out}" ] || _out=$(basename "${_url}")
-            _sha=$(awk -v f="${_out}" '$2 == f { print $1 }' "${_d}/checksums")
+            _sha=$(awk -v f="${_out}" '$2 == f { print $1 }' "${_pdir}/checksums")
             [ -n "${_sha}" ] || die "${_pkg}: no checksum for ${_out}"
             _tar="${SRC_DIR}/${_out}"
             fetch_verify "${_url}" "${_tar}" "${_sha}"
@@ -79,7 +79,7 @@ prepare_sources() {
                 extract_tar "${_tar}" "${SRC_DIR}"
                 : >"${_mark}"
             fi
-        done <"${_d}/sources"
+        done <"${_pdir}/sources"
     done
 }
 
@@ -89,13 +89,13 @@ staged_files() {
 
 build_one() {
     _n=$1
-    _d="${ROOT}/packages/${_n}"
+    _pdir="${ROOT}/packages/${_n}"
     _v=$(package_version "${_n}") || die "${_n}: no version to publish"
     _list="${WORK}/manifests/${_n}.list"
     staged_files >"${WORK}/before"
     log "Building ${_n} ${_v}"
-    ( cd "${SRC_DIR}" && DESTDIR="${STAGING}" PKG_DIR="${_d}" PKG_NAME="${_n}" \
-        PKG_VERSION="${_v}" sh "${_d}/build" ) >>"${LOG_DIR}/${_n}.log" 2>&1 || \
+    ( cd "${SRC_DIR}" && DESTDIR="${STAGING}" PKG_DIR="${_pdir}" PKG_NAME="${_n}" \
+        PKG_VERSION="${_v}" sh "${_pdir}/build" ) >>"${LOG_DIR}/${_n}.log" 2>&1 || \
         die "${_n} failed: see ${LOG_DIR}/${_n}.log"
     staged_files >"${WORK}/after"
     LC_ALL=C comm -13 "${WORK}/before" "${WORK}/after" >"${_list}"
