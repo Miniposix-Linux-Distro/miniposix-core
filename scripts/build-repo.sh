@@ -41,6 +41,23 @@ mdevd s6 opendoas vis}"
 [ -x "${TOOLCHAIN_DIR}/bin/${TARGET:-x86_64-linux-musl}-gcc" ] || die \
     "cross toolchain missing: ${TOOLCHAIN_DIR}/bin/${TARGET:-x86_64-linux-musl}-gcc (run miniposix/scripts/01-build-cross-toolchain.sh)"
 
+# The kernel pin lives in the build script; read it so the repository and the
+# OS image cannot drift apart.
+: "${KERNEL_VERSION:=}"
+: "${KERNEL_SHA256:=}"
+if [ -z "${KERNEL_VERSION}" ] || [ -z "${KERNEL_SHA256}" ]; then
+    KERNEL_VERSION=$(sed -n 's/.*KERNEL_VERSION:=\([0-9][0-9.]*\).*/\1/p' \
+        "${MINIPOSIX}/scripts/02-build-kernel.sh" | head -n 1)
+    KERNEL_SHA256=$(sed -n 's/.*KERNEL_SHA256:=\([0-9a-f]*\).*/\1/p' \
+        "${MINIPOSIX}/scripts/02-build-kernel.sh" | head -n 1)
+fi
+[ -n "${KERNEL_VERSION}" ] && [ -n "${KERNEL_SHA256}" ] || \
+    die "cannot resolve the kernel pin for the header install"
+
+# Some recipes name their source directory after a commit or a tag.
+VIS_COMMIT=$(head -n 1 "${ROOT}/packages/vis/version" | awk '{print $1}')
+export VIS_COMMIT
+
 setup_cross_env
 export CFLAGS="${CFLAGS:--Os -pipe}"
 export LDFLAGS="${LDFLAGS:--static}"
@@ -81,6 +98,20 @@ prepare_sources() {
             fi
         done <"${_pdir}/sources"
     done
+}
+
+# util-linux needs <linux/openat2.h> and other packages may need more, so the
+# staging prefix carries the kernel UAPI headers exactly like the OS rootfs.
+install_kernel_headers() {
+    _ktar="${SRC_DIR}/linux-${KERNEL_VERSION}.tar.xz"
+    _kurl="https://cdn.kernel.org/pub/linux/kernel/v${KERNEL_VERSION%%.*}/linux-${KERNEL_VERSION}.tar.xz"
+    fetch_verify "${_kurl}" "${_ktar}" "${KERNEL_SHA256}"
+    [ -d "${SRC_DIR}/linux-${KERNEL_VERSION}" ] || extract_tar "${_ktar}" "${SRC_DIR}"
+    log "Installing kernel headers into the staging prefix"
+    ensure_dir "${WORK}/kernel-headers"
+    make -C "${SRC_DIR}/linux-${KERNEL_VERSION}" O="${WORK}/kernel-headers" \
+        ARCH=x86_64 INSTALL_HDR_PATH="${STAGING}/usr" headers_install \
+        >"${LOG_DIR}/kernel-headers.log" 2>&1 || die "kernel headers_install failed: see ${LOG_DIR}/kernel-headers.log"
 }
 
 staged_files() {
@@ -138,6 +169,7 @@ ensure_dir "${DIST}" "${WORK}/manifests" "${SRC_DIR}" "${STAGING}" "${LOG_DIR}"
 rm -f "${DIST}"/*.tar.gz "${DIST}/index" "${DIST}/index.sig"
 
 prepare_sources
+install_kernel_headers
 for _pkg in ${PACKAGES}; do
     build_one "${_pkg}"
 done

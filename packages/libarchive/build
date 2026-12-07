@@ -1,7 +1,28 @@
 #!/bin/sh
+# libarchive - bsdtar/bsdcpio with the compressors available in DESTDIR
 set -eu
-cd libarchive-3.8.11
-./configure \
+
+_src=$(CDPATH='' cd -- libarchive-3.8.11 && pwd)
+_build="../work/libarchive-3.8.11"
+
+# A source tree that was configured in place refuses out-of-tree builds.
+rm -f "${_src}/config.status" "${_src}/config.cache" "${_src}/Makefile"
+rm -rf "${_build}"
+mkdir -p "${_build}"
+cd "${_build}"
+
+# The archive filters are optional: enable a codec only when its headers are in
+# the package's own prefix, never silently fall back to a host library.
+_without=""
+[ -f "${DESTDIR}/usr/include/zlib.h" ] || _without="${_without} --without-zlib"
+[ -f "${DESTDIR}/usr/include/lzma.h" ] || _without="${_without} --without-lzma"
+[ -f "${DESTDIR}/usr/include/zstd.h" ] || _without="${_without} --without-zstd"
+
+# --host puts configure into cross mode, so it never tries to run the target
+# binaries it compiles (a native libarchive build fails to compute sizeof).
+# shellcheck disable=SC2086
+"${_src}/configure" \
+    --host="${TARGET:-x86_64-linux-musl}" \
     --prefix=/usr \
     --disable-shared \
     --enable-static \
@@ -9,6 +30,15 @@ cd libarchive-3.8.11
     --without-nettle \
     --without-openssl \
     --without-expat \
-    CC="${CC:-cc} -static" CFLAGS="${CFLAGS:--Os -pipe}" LDFLAGS="${LDFLAGS:--static}"
-make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" LDFLAGS="-all-static"
-make DESTDIR="$DESTDIR" install
+    ${_without} \
+    CC="${CC:-cc} -static" CFLAGS="${CFLAGS:--Os -pipe}" \
+    CPPFLAGS="-I${DESTDIR}/usr/include" \
+    LDFLAGS="-static -L${DESTDIR}/usr/lib"
+
+make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)" LDFLAGS="-all-static -L${DESTDIR}/usr/lib"
+make DESTDIR="${DESTDIR}" install
+
+[ -x "${DESTDIR}/usr/bin/bsdtar" ] || {
+    echo "libarchive: bsdtar was not installed" >&2
+    exit 1
+}

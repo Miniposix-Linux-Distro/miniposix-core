@@ -18,7 +18,7 @@ build_one() {
     )
 }
 
-COMMON_SYSDEP="--with-sysdep-devurandom=yes --with-sysdep-posixspawnearlyreturn=no --with-sysdep-procselfexe=/proc/self/exe"
+COMMON_SYSDEP="--with-sysdep-devurandom=yes --with-sysdep-posixspawnearlyreturn=no --with-sysdep-procselfexe=/proc/self/exe --with-sysdep-selectinfinite=yes"
 # shellcheck disable=SC2086
 build_one skalibs-2.16.0.0 --host="${TARGET}" --libdir=/usr/lib/skalibs --sysdepdir=/usr/lib/skalibs/sysdeps --with-default-path=/usr/bin:/bin ${COMMON_SYSDEP}
 SKA_FLAGS="--host=${TARGET} --with-sysdeps=${DESTDIR}/usr/lib/skalibs/sysdeps --with-include=${DESTDIR}/usr/include --with-lib=${DESTDIR}/usr/lib/skalibs --with-lib=${DESTDIR}/usr/lib --with-lib=${DESTDIR}/lib --with-dynlib=${DESTDIR}/usr/lib --with-dynlib=${DESTDIR}/lib --enable-static --disable-shared --enable-allstatic --enable-static-libc"

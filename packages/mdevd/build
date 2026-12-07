@@ -8,7 +8,7 @@ mkdir -p "${SYSDEPS}"
 # assumes skalibs installed in DESTDIR or system; simple recipe
 (
   cd skalibs-2.16.0.0
-  ./configure --host="${TARGET}" --prefix=/usr --libdir=/usr/lib/skalibs --sysdepdir=/usr/lib/skalibs/sysdeps     --enable-static-libc --disable-shared     --with-sysdep-devurandom=yes --with-sysdep-posixspawnearlyreturn=no --with-sysdep-procselfexe=/proc/self/exe CC="${CC}"
+  ./configure --host="${TARGET}" --prefix=/usr --libdir=/usr/lib/skalibs --sysdepdir=/usr/lib/skalibs/sysdeps     --enable-static-libc --disable-shared     --with-sysdep-devurandom=yes --with-sysdep-posixspawnearlyreturn=no --with-sysdep-procselfexe=/proc/self/exe --with-sysdep-selectinfinite=yes CC="${CC}"
   make -j"${JOBS}"
   make DESTDIR="$DESTDIR" install
 )

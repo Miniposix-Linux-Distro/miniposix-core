@@ -2,6 +2,19 @@
 # vis - static modal editor (vi-compatible), with /usr/bin/vi symlink
 set -eu
 
+# The source directory is named after the pinned commit. The build scripts
+# export it, and pkg passes PKG_DIR, so the recipe can also recover it from its
+# own sources file when it is built standalone.
+: "${VIS_COMMIT:=}"
+if [ -z "${VIS_COMMIT}" ]; then
+    VIS_COMMIT=$(sed -n 's#.*/archive/\([0-9a-f][0-9a-f]*\)\.tar\.gz.*#\1#p' \
+        "${PKG_DIR:-.}/sources" | head -n 1)
+fi
+[ -n "${VIS_COMMIT}" ] || {
+    echo "vis: VIS_COMMIT is not set" >&2
+    exit 1
+}
+
 cd "vis-${VIS_COMMIT}"
 
 # Use the bundled terminal key parser (termkey/unibilium) instead of ncurses.
