@@ -37,32 +37,45 @@ jobs:
           repository: ${{ github.repository_owner }}/${{ env.UPSTREAM_REPO }}
           path: miniposix
 
+      # The build tree is either the repository root or a subdirectory of it.
+      - name: Locate the build tree
+        run: |
+          if [ -f miniposix/scripts/lib.sh ]; then
+            echo "MINIPOSIX_DIR=$PWD/miniposix" >>"$GITHUB_ENV"
+          elif [ -f miniposix/miniposix/scripts/lib.sh ]; then
+            echo "MINIPOSIX_DIR=$PWD/miniposix/miniposix" >>"$GITHUB_ENV"
+          else
+            echo "no miniposix build tree in the checkout" >&2
+            exit 1
+          fi
+          echo "build tree: $(cat "$GITHUB_ENV" | tail -n 1)"
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential bison flex bc perl gawk xz-utils gzip cpio \
-            meson ninja-build python3 file patch shellcheck
+            build-essential bison flex bc perl gawk xz-utils gzip cpio bzip2 \
+            pkg-config gettext meson ninja-build python3 file patch shellcheck
 
       - name: Cache the musl cross toolchain
         uses: actions/cache@v4
         with:
           path: miniposix/build/toolchain
-          key: musl-toolchain-${{ runner.os }}-${{ hashFiles('miniposix/config/musl/config.mak') }}
+          key: musl-toolchain-${{ runner.os }}-${{ hashFiles('miniposix/**/config/musl/config.mak') }}
 
       - name: Build the musl cross toolchain
-        run: sh miniposix/scripts/01-build-cross-toolchain.sh
+        run: sh "$MINIPOSIX_DIR/scripts/01-build-cross-toolchain.sh"
 
       - name: Resolve the latest upstream versions
-        if: github.event_name == 'workflow_dispatch' && inputs.update || github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.update
         run: |
-          sh miniposix/scripts/core-components.sh update
-          cp -a miniposix/packages/. packages/
+          sh "$MINIPOSIX_DIR/scripts/core-components.sh" update
+          cp -a "$MINIPOSIX_DIR/packages/." packages/
 
       - name: Lint
         run: |
-          make -C miniposix lint
-          shellcheck -s sh scripts/build-repo.sh miniposix/scripts/pkg
+          make -C "$MINIPOSIX_DIR" lint
+          shellcheck -s sh scripts/build-repo.sh
 
       - name: Build and sign the repository
         env:
@@ -75,7 +88,8 @@ jobs:
           install -d -m 700 build/keys
           printf '%s\n' "${PKG_SIGNING_KEY_PEM}" >build/keys/signing.pem
           chmod 600 build/keys/signing.pem
-          PKG_SIGNING_KEY="$PWD/build/keys/signing.pem" sh scripts/build-repo.sh
+          MINIPOSIX="$MINIPOSIX_DIR" PKG_SIGNING_KEY="$PWD/build/keys/signing.pem" \
+            sh scripts/build-repo.sh
           rm -f build/keys/signing.pem
           {
             echo '### Published packages'
@@ -95,7 +109,7 @@ jobs:
             --title "miniposix-core packages ($(date -u +%Y-%m-%d))" \
             --notes "Signed binary package repository.
 
-          \`pkg update\` in a Miniposix system verifies \`index.sig\` with
+          \`pkg update\` on a Miniposix system verifies \`index.sig\` with
           \`/etc/pkg/miniposix-core.pub\`; every tarball is checked against the
           SHA-256 in the signed index before it is unpacked."
 

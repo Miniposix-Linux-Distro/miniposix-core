@@ -39,7 +39,7 @@ pkg build curl        # build the recipe in /var/lib/pkg/repo locally instead
 The repository defaults to
 
 ```
-https://github.com/imvaner/miniposix-core/releases/latest/download
+https://github.com/Miniposix-Linux-Distro/miniposix-core/releases/latest/download
 ```
 
 and can be overridden with `PKG_URL`, for example to test a local `dist/`
@@ -86,7 +86,7 @@ both inside the release (`miniposix-core.pub`) and in the image.
 ## Building locally
 
 ```sh
-git clone https://github.com/imvaner/miniposix miniposix
+git clone https://github.com/Miniposix-Linux-Distro/miniposix miniposix
 sh miniposix/scripts/01-build-cross-toolchain.sh
 PKG_SIGNING_KEY=$PWD/pkg-signing-key.pem sh scripts/build-repo.sh
 ```
