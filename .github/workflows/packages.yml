@@ -23,6 +23,10 @@ concurrency:
 
 env:
   UPSTREAM_REPO: miniposix
+  # Same version as the development machines: shellcheck's checks and their
+  # severities change between releases, so an unpinned one makes lint results
+  # depend on the runner image.
+  SHELLCHECK_VERSION: v0.11.0
 
 jobs:
   publish:
@@ -50,7 +54,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bison flex bc perl gawk xz-utils gzip cpio bzip2 \
-            pkg-config gettext meson ninja-build python3 file patch shellcheck
+            pkg-config gettext meson ninja-build python3 file patch
+
+      - name: Install the pinned shellcheck
+        run: |
+          _tar="/tmp/shellcheck-${SHELLCHECK_VERSION}.tar.xz"
+          curl -fsSL -o "${_tar}" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          tar -xJf "${_tar}" -C /tmp
+          sudo install -m 755 "/tmp/shellcheck-${SHELLCHECK_VERSION}/shellcheck" \
+            /usr/local/bin/shellcheck
+          shellcheck --version
 
       - name: Cache the musl cross toolchain
         uses: actions/cache@v4
