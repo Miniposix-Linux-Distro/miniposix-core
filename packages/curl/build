@@ -2,8 +2,8 @@
 # curl - static curl linked against LibreSSL and zlib
 set -eu
 
-_src=$(CDPATH='' cd -- curl-8.23.0 && pwd)
-_build="../work/curl-8.23.0"
+_src=$(CDPATH='' cd -- curl-8.24.0 && pwd)
+_build="../work/curl-8.24.0"
 
 # LibreSSL installs libtool .la files with build-time absolute paths. They
 # confuse libtool when cross-linking curl against the staged rootfs, so link
